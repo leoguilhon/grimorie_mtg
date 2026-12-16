@@ -1,80 +1,137 @@
-"""Desenha o ícone do app (um leque de cinco cartas, uma por cor) em assets/.
+"""Monta o ícone do app em assets/: um leque de cartas saindo do grimório.
 
     python scripts/make-icons.py
+
+scripts/logo/grimoire.jpg   o livro (gerado por IA)
+scripts/logo/card-back.png  o verso oficial das cartas de Magic, (c) Wizards of the Coast
 """
 from math import cos, radians, sin
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-ASSETS = Path(__file__).resolve().parent.parent / "assets"
-COLORS = ["#86BDE8", "#AC9DB5", "#F6ECC9", "#EA8468", "#7CC192"]
-BG_TOP, BG_BOTTOM = (34, 56, 47), (12, 20, 17)
+ROOT = Path(__file__).resolve().parent
+ASSETS = ROOT.parent / "assets"
+SIZE = 1024
 S = 2  # desenha maior e reduz, para bordas lisas
+COLORS = ["#86BDE8", "#AC9DB5", "#F6ECC9", "#EA8468", "#7CC192"]
+GOLD = (255, 196, 92)
+STEP = 14  # graus entre uma carta e outra
+
+BOOK = Image.open(ROOT / "logo" / "grimoire.jpg").convert("RGB")
+BACK = Image.open(ROOT / "logo" / "card-back.png").convert("RGBA")
 
 
-def card(w, h, fill, outline):
+def clear(n):
+    return Image.new("RGBA", (n, n), (0, 0, 0, 0))
+
+
+def rounded(w, h, fill, radius=0.055):
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle((0, 0, w - 1, h - 1), radius=int(w * 0.12), fill=outline)
-    m = int(w * 0.055)
-    d.rounded_rectangle((m, m, w - 1 - m, h - 1 - m), radius=int(w * 0.08), fill=fill)
+    ImageDraw.Draw(img).rounded_rectangle((0, 0, w - 1, h - 1), radius=int(w * radius), fill=fill)
     return img
 
 
-def fan(size, scale, mono=False, gap=(12, 20, 17, 255)):
-    """Cinco cartas giradas em torno de um ponto abaixo delas."""
-    n = size * S
-    canvas = Image.new("RGBA", (n, n), (0, 0, 0, 0))
-    w, h = int(n * 0.30 * scale), int(n * 0.42 * scale)
-    radius = h * 0.66
-    cx, cy = n / 2, n / 2 + radius - h * 0.10
-    order = [0, 4, 1, 3, 2]  # a do meio por cima
-    for i in order:
-        a = radians((i - 2) * 16)
-        fill = "#FFFFFF" if mono else COLORS[i]
-        c = card(w, h, fill, (0, 0, 0, 0) if mono else gap)
-        d = ImageDraw.Draw(c)
-        r = w * 0.17
-        hole = (0, 0, 0, 0) if mono else (22, 33, 28, 255)
-        x, y = w / 2, h * 0.40
-        if i == 2:
-            d.polygon([(x, y - r * 1.5), (x + r, y), (x, y + r * 1.5), (x - r, y)], fill=hole)
-        # Margem transparente, para o giro não serrilhar a borda.
-        pad = Image.new("RGBA", (w + 40, h + 40), (0, 0, 0, 0))
-        pad.paste(c, (20, 20))
-        rot = pad.rotate(-(i - 2) * 16, expand=True, resample=Image.BICUBIC)
-        px = cx + radius * sin(a) - rot.width / 2
-        py = cy - radius * cos(a) - rot.height / 2
+def card_back(w, h, rim):
+    """O verso oficial com um filete da cor daquela carta."""
+    edge = max(2, int(w * 0.022))
+    card = rounded(w, h, rim, 0.07)
+    art = BACK.resize((w - 2 * edge, h - 2 * edge), Image.LANCZOS)
+    card.alpha_composite(art, (edge, edge))
+    return card
+
+
+def mono_card(w, h, middle):
+    card = rounded(w, h, "#FFFFFF", 0.09)
+    if middle:  # o oval do verso, vazado
+        d = ImageDraw.Draw(card)
+        d.ellipse((w * 0.2, h * 0.16, w * 0.8, h * 0.84), fill=(0, 0, 0, 0))
+        d.ellipse((w * 0.29, h * 0.23, w * 0.71, h * 0.77), fill="#FFFFFF")
+    return card
+
+
+def fan(height, center_y, mono=False):
+    """Cinco cartas giradas em torno de um ponto abaixo delas. Medidas em fração do ícone."""
+    n = SIZE * S
+    canvas = clear(n)
+    h = int(n * height)
+    w = int(h * 745 / 1040)
+    radius = h * 0.80
+    cx, cy = n / 2, n * center_y + radius
+    for i in (0, 4, 1, 3, 2):  # a do meio por cima
+        angle = (i - 2) * STEP
+        x, y = cx + radius * sin(radians(angle)), cy - radius * cos(radians(angle))
+
+        def place(img):
+            pad = Image.new("RGBA", (img.width + 40, img.height + 40), (0, 0, 0, 0))
+            pad.paste(img, (20, 20))
+            rot = pad.rotate(-angle, expand=True, resample=Image.BICUBIC)
+            layer = clear(n)
+            layer.paste(rot, (int(x - rot.width / 2), int(y - rot.height / 2)))
+            return layer
+
         if mono:
             # Recorta o contorno da carta de cima nas de baixo.
-            cut = card(w, h, "#FFFFFF", "#FFFFFF").resize((int(w * 1.07), int(h * 1.05)))
-            cut = cut.rotate(-(i - 2) * 16, expand=True, resample=Image.BICUBIC)
-            mask = Image.new("L", (n, n), 0)
-            mask.paste(cut.getchannel("A"), (int(cx + radius * sin(a) - cut.width / 2), int(cy - radius * cos(a) - cut.height / 2)))
-            canvas = Image.composite(Image.new("RGBA", (n, n), (0, 0, 0, 0)), canvas, mask)
-        layer = Image.new("RGBA", (n, n), (0, 0, 0, 0))
-        layer.paste(rot, (int(px), int(py)))
-        canvas = Image.alpha_composite(canvas, layer)
-    return canvas.resize((size, size), Image.LANCZOS)
+            cut = place(rounded(int(w * 1.10), int(h * 1.12), "#FFFFFF", 0.09)).getchannel("A")
+            canvas.putalpha(ImageChops.subtract(canvas.getchannel("A"), cut))
+            canvas.alpha_composite(place(mono_card(w, h, i == 2)))
+        else:
+            shadow = place(rounded(w, h, (0, 0, 0, 190))).filter(ImageFilter.GaussianBlur(n * 0.012))
+            canvas.alpha_composite(shadow)
+            canvas.alpha_composite(place(card_back(w, h, COLORS[i])))
+    return canvas.resize((SIZE, SIZE), Image.LANCZOS)
 
 
-def background(size):
-    img = Image.new("RGB", (size, size))
-    d = ImageDraw.Draw(img)
-    for y in range(size):
-        t = y / size
-        d.line((0, y, size, y), fill=tuple(int(a + (b - a) * t) for a, b in zip(BG_TOP, BG_BOTTOM)))
-    glow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse((size * 0.2, size * 0.12, size * 0.8, size * 0.72), fill=(240, 169, 59, 60))
-    img.paste(glow.filter(ImageFilter.GaussianBlur(size * 0.12)), (0, 0), glow.filter(ImageFilter.GaussianBlur(size * 0.12)))
-    return img.convert("RGBA")
+def fade_bottom(img, start, end):
+    """Some aos poucos entre as duas alturas: a carta se desfaz na luz do livro."""
+    ramp = Image.new("L", (1, SIZE))
+    for y in range(SIZE):
+        t = min(1, max(0, (y / SIZE - start) / (end - start)))
+        ramp.putpixel((0, y), int(255 * (1 - t)))
+    out = img.copy()
+    out.putalpha(ImageChops.multiply(img.getchannel("A"), ramp.resize((SIZE, SIZE))))
+    return out
 
 
-icon = Image.alpha_composite(background(1024), fan(1024, 1.22))
+def glow(box, color, alpha, blur):
+    img = clear(SIZE)
+    ImageDraw.Draw(img).ellipse([v * SIZE for v in box], fill=(*color, alpha))
+    return img.filter(ImageFilter.GaussianBlur(SIZE * blur))
+
+
+def scene(scale, drop):
+    """O livro sobre o verde do fundo, com as bordas da imagem dissolvidas nele."""
+    base = Image.new("RGBA", (SIZE, SIZE), (*BOOK.resize((1, 1), Image.BOX, (0, 0, 60, 60)).getpixel((0, 0)), 255))
+    side = int(SIZE * scale)
+    mask = Image.new("L", (side, side), 0)
+    m = int(side * 0.05)
+    ImageDraw.Draw(mask).rectangle((m, m, side - m, side - m), fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(side * 0.025))
+    at = ((SIZE - side) // 2, int((SIZE - side) / 2 + SIZE * drop))
+    base.paste(BOOK.resize((side, side), Image.LANCZOS), at, mask)
+    return base
+
+
+def cards(height, center_y, fade):
+    """Leque com o brilho do livro por trás e na base."""
+    return fade_bottom(fan(height, center_y), *fade)
+
+
+# Ícone inteiro (lojas, web e Android antigo).
+icon = scene(1.08, 0.02)
+icon.alpha_composite(glow((0.12, 0.08, 0.88, 0.80), GOLD, 120, 0.09))
+icon.alpha_composite(cards(0.52, 0.385, (0.53, 0.645)))
+icon.alpha_composite(glow((0.28, 0.58, 0.72, 0.72), GOLD, 130, 0.045))
 icon.convert("RGB").save(ASSETS / "icon.png")
 icon.resize((96, 96), Image.LANCZOS).save(ASSETS / "favicon.png")
-background(1024).convert("RGB").save(ASSETS / "android-icon-background.png")
-fan(1024, 0.92).save(ASSETS / "android-icon-foreground.png")
-fan(1024, 0.92, mono=True).save(ASSETS / "android-icon-monochrome.png")
-fan(1024, 1.4, gap=(14, 22, 19, 255)).save(ASSETS / "splash-icon.png")
+
+# Ícone adaptável: o Android mostra só os 66% do meio e move as duas camadas.
+back = scene(0.70, 0.015)
+back.alpha_composite(glow((0.24, 0.22, 0.76, 0.70), GOLD, 120, 0.07))
+back.convert("RGB").save(ASSETS / "android-icon-background.png")
+front = cards(0.335, 0.425, (0.515, 0.592))
+front.alpha_composite(glow((0.36, 0.555, 0.64, 0.645), GOLD, 120, 0.03))
+front.save(ASSETS / "android-icon-foreground.png")
+fan(0.335, 0.47, mono=True).save(ASSETS / "android-icon-monochrome.png")
+
+fan(0.50, 0.46).save(ASSETS / "splash-icon.png")
