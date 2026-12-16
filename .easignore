@@ -1,0 +1,13 @@
+# O que não vai para o servidor de build. Diferente do .gitignore, assets/cards.db PRECISA ir.
+node_modules/
+.git/
+.expo/
+.claude/
+dist/
+web-build/
+/data/
+/tests/
+/android
+/ios
+*.log
+.env*

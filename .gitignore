@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# banco de cartas: gerado por "npm run cards"
+/data/
+/assets/cards.db
