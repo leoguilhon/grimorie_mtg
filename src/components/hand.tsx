@@ -264,14 +264,19 @@ const HandCard = memo(function HandCard({
     opacity: Math.min(0.62, Math.abs(index - position.value) * 0.17) * (1 - zoom.value),
   }));
 
+  // Some na carta ampliada, que vai até o alto da tela, e nas da direita, onde a vizinha o cobriria pela metade.
+  const count = useAnimatedStyle(() => ({
+    opacity: (1 - zoom.value) * interpolate(index - position.value, [0.2, 0.6], [1, 0], 'clamp'),
+  }));
+
   return (
     <Animated.View style={[s.card, { width: fan.zoomW }, style]}>
       <CardImage card={entry.card} size="display" style={{ width: fan.zoomW, borderRadius: radius }} />
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, borderRadius: radius }, shade]} />
       {entry.qty > 1 && (
-        <View style={s.badge}>
+        <Animated.View style={[s.badge, count]}>
           <T style={s.badgeText}>{entry.qty}</T>
-        </View>
+        </Animated.View>
       )}
     </Animated.View>
   );
@@ -327,19 +332,20 @@ const s = StyleSheet.create({
   cards: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
   dim: { ...StyleSheet.absoluteFill, backgroundColor: C.bg, zIndex: 900 },
   card: { position: 'absolute', left: 0, top: 0 },
+  // Para fora do canto, na diagonal: o nome da carta fica livre.
   badge: {
     position: 'absolute',
-    left: -12,
-    top: -12,
-    minWidth: 58,
-    height: 58,
-    paddingHorizontal: 10,
-    borderRadius: 29,
-    borderWidth: 5,
+    left: -14,
+    top: -14,
+    minWidth: 38,
+    height: 38,
+    paddingHorizontal: 6,
+    borderRadius: 19,
+    borderWidth: 3,
     borderColor: C.bg,
     backgroundColor: C.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { color: C.onAccent, fontSize: 25, lineHeight: 30, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  badgeText: { color: C.onAccent, fontSize: 18, lineHeight: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

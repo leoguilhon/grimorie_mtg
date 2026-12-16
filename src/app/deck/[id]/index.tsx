@@ -271,7 +271,7 @@ function DeckRow({ row, onOpen }: { row: Row; onOpen: (e: DeckEntry) => void }) 
           <CardImage card={e.card} size="grid" />
           {e.qty > 1 && (
             <View style={s.badge}>
-              <T style={{ color: C.onAccent, fontWeight: '700' }}>{e.qty}</T>
+              <T style={{ color: C.onAccent, fontSize: 12, lineHeight: 16, fontWeight: '700' }}>{e.qty}</T>
             </View>
           )}
         </Pressable>
@@ -328,15 +328,15 @@ const s = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, minHeight: 54 },
   lineQty: { width: 24, textAlign: 'center', fontSize: 16, fontWeight: '700', color: C.accent, fontVariant: ['tabular-nums'] },
   lineArt: { width: 58, height: 42, borderRadius: 10, backgroundColor: C.raised },
-  gridRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingBottom: 8 },
+  gridRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingBottom: 12 },
   badge: {
     position: 'absolute',
-    right: 6,
-    bottom: 6,
-    minWidth: 28,
-    height: 28,
-    paddingHorizontal: 6,
-    borderRadius: 14,
+    right: -5,
+    bottom: -5,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 4,
+    borderRadius: 10,
     backgroundColor: C.accent,
     alignItems: 'center',
     justifyContent: 'center',
