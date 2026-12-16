@@ -46,6 +46,13 @@ export function onePerArt(prints: Print[], keep?: string): Print[] {
   return [...best.values()];
 }
 
+export const PRINTS_SQL = `
+  SELECT p.card, lower(hex(p.id)) AS id, p.version, s.code AS set_code, s.name AS set_name, p.number, p.year,
+         a.name AS artist, p.art, p.rarity, p.flags
+  FROM prints p JOIN sets s ON s.id = p.set_id LEFT JOIN artists a ON a.id = p.artist_id`;
+/** Linha de PRINTS_SQL com o id em forma de uuid. */
+export const toPrint = (row: Print): Print => ({ ...row, id: uuidOf(row.id) });
+
 /** O banco guarda o id em 16 bytes; aqui ele vira e volta de uuid. */
 export const uuidOf = (hex: string) => hex.toLowerCase().replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
 export const blobOf = (uuid: string) => {

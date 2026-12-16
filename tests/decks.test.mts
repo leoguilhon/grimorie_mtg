@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { decodeDeck, encodeDeck, findCode, resolveCode } from '../src/lib/deckcode.ts';
 import { formatDecklist, parseDecklist } from '../src/lib/decklist.ts';
-import { getFormat, type FormatId } from '../src/lib/formats.ts';
+import { FORMATS, getFormat, type FormatId } from '../src/lib/formats.ts';
 import { normalize } from '../src/lib/normalize.ts';
 import { cardAt, cardIndex, landing, measureFan, nearest, placeCard, trackFor } from '../src/lib/fan.ts';
 import { blobOf, onePerArt, PRINT, uuidOf, withPrint } from '../src/lib/prints.ts';
 import { closest } from '../src/lib/suggest.ts';
-import { canBeCommander, canPair, deckStats, groupOf, maxCopies, validateDeck } from '../src/lib/rules.ts';
+import { autoCover, canBeCommander, canPair, coverKey, coverOf, deckStats, groupOf, maxCopies, validateDeck } from '../src/lib/rules.ts';
 import type { Board, Card, Deck, DeckEntry, Print } from '../src/lib/types.ts';
 
 // Usa o banco real, para que as regras sejam conferidas contra o texto real das cartas.
@@ -133,7 +134,7 @@ test('sugere o nome certo para erros de digitação', () => {
 
 test('exportar e importar devolve o mesmo deck', () => {
   const entries = [e("Atraxa, Praetors' Voice", 1, 'commander'), e('Delver of Secrets', 1), e('Forest', 98), e('Duress', 2, 'side')];
-  const deck: Deck = { id: 1, name: 'x', format: 'commander', updated_at: 0, entries, missing: [] };
+  const deck: Deck = { id: 1, name: 'x', format: 'commander', updated_at: 0, favorite: 0, cover: '', entries, missing: [] };
   const back = parseDecklist(formatDecklist(deck), true).lines;
   assert.deepEqual(back.map((l) => [l.qty, card(l.name).oracle_id, l.board]), entries.map((x) => [x.qty, x.card.oracle_id, x.board]));
 });
@@ -222,7 +223,7 @@ test('editar como lista guarda as artes; copiar lista soma as cópias', () => {
   const forest = card('Forest');
   const [a, b] = printsOf(forest).filter((p) => p.id !== forest.image_id);
   const entry = (p: Print | null, qty: number): DeckEntry => ({ card: p ? withPrint(forest, p) : forest, print: p?.id ?? '', qty, board: 'main' });
-  const deck: Deck = { id: 1, name: 'x', format: 'casual', updated_at: 0, entries: [entry(a, 3), entry(b, 2), entry(null, 5)], missing: [] };
+  const deck: Deck = { id: 1, name: 'x', format: 'casual', updated_at: 0, favorite: 0, cover: '', entries: [entry(a, 3), entry(b, 2), entry(null, 5)], missing: [] };
   assert.equal(formatDecklist(deck), 'Deck\n10 Forest');
   assert.deepEqual(
     parseDecklist(formatDecklist(deck, true), false).lines.map((l) => [l.qty, l.name, l.set, l.number]),
@@ -238,4 +239,87 @@ test('toda impressão volta igual pela lista', () => {
     return l.name !== 'Forest' || l.set !== (code === 'dar' ? 'dom' : code) || l.number !== number;
   });
   assert.deepEqual(broken, []);
+});
+
+const resolve = (entries: Parameters<typeof resolveCode>[0]) =>
+  resolveCode(entries, async (sql, args) => db.prepare(sql).all(...args) as never);
+const deckOf = (entries: DeckEntry[], extra: Partial<Deck> = {}): Deck =>
+  ({ id: 1, name: 'x', format: 'casual', updated_at: 0, favorite: 0, cover: '', entries, missing: [], ...extra });
+const art = (name: string, i: number, qty = 1, board: Board = 'main'): DeckEntry => {
+  const p = printsOf(card(name))[i];
+  return { card: withPrint(card(name), p), print: p.id, qty, board };
+};
+
+test('código: devolve nome, formato, capa, cópias e a arte de cada carta', async () => {
+  const entries = [
+    art("Atraxa, Praetors' Voice", 2, 1, 'commander'), art('Forest', 5, 3), art('Forest', 40, 2), e('Sol Ring'),
+    art('Delver of Secrets', 1), e('Relentless Rats', 300), art('Duress', 3, 2, 'side'),
+  ];
+  const deck = deckOf(entries, { name: 'Coração & Fúria 🐉', format: 'commander', cover: coverKey(entries[2].card) });
+  const code = encodeDeck(deck);
+  assert.match(code, /^GRM1[0-9A-Za-z]+$/);
+  const back = decodeDeck(code);
+  assert.ok(typeof back === 'object');
+  assert.equal(back.name, deck.name);
+  assert.equal(back.format, 'commander');
+  const cards = await resolve(back.entries);
+  const sorted = (list: string[]) => [...list].sort();
+  assert.deepEqual(
+    sorted(back.entries.map((x, i) => `${x.board} ${x.qty} ${cards[i]?.name} ${cards[i]?.image_id}`)),
+    sorted(entries.map((x) => `${x.board} ${x.qty} ${x.card.name} ${x.card.image_id}`)),
+  );
+  assert.equal(cards[back.cover!]?.image_id, entries[2].card.image_id);
+});
+
+test('código: todo formato e deck vazio voltam iguais', () => {
+  for (const { id } of FORMATS) {
+    const back = decodeDeck(encodeDeck(deckOf([], { name: '', format: id })));
+    assert.deepEqual(back, { name: '', format: id, entries: [] });
+  }
+});
+
+test('código: acusa corte, letra trocada e versão mais nova', () => {
+  const code = encodeDeck(deckOf([e('Lightning Bolt', 4), e('Mountain', 20)]));
+  for (let i = 4; i < code.length; i++) {
+    assert.equal(decodeDeck(code.slice(0, i)), 'broken');
+    assert.equal(decodeDeck(code.slice(0, i) + (code[i] === 'a' ? 'b' : 'a') + code.slice(i + 1)), 'broken');
+  }
+  assert.equal(decodeDeck(code.replace('GRM1', 'GRM2')), 'newer');
+  assert.equal(findCode(`Olha meu deck: ${code}. Gostou?`), code);
+  assert.equal(findCode('4 Lightning Bolt\n20 Mountain'), undefined);
+});
+
+test('código: sem a impressão na base, entra a arte padrão; sem a carta, fica de fora', async () => {
+  const bolt = card('Lightning Bolt');
+  const id = (uuid: string, n: number) => uuid.replaceAll('-', '').slice(0, n);
+  const at = { board: 'main' as Board, qty: 1 };
+  const [noPrint, newOracle, nothing] = await resolve([
+    { ...at, print: '0000000000', card: id(bolt.oracle_id, 8) },
+    { ...at, print: id(bolt.image_id, 10), card: '00000000' },
+    { ...at, print: '0000000000', card: '00000000' },
+  ]);
+  assert.equal(noPrint?.image_id, bolt.image_id);
+  assert.equal(newOracle?.oracle_id, bolt.oracle_id);
+  assert.equal(nothing, undefined);
+});
+
+test('código: nenhuma impressão do banco se confunde com outra', () => {
+  const { all, different } = db.prepare(`SELECT count(*) AS "all", count(DISTINCT hex(substr(p.id, 1, 5)) || substr(c.oracle_id, 1, 8))
+    AS different FROM prints p JOIN cards c ON c.num = p.card`).get() as { all: number; different: number };
+  assert.equal(different, all);
+});
+
+test('código: um Commander inteiro cabe em uma mensagem', () => {
+  const rows = db.prepare('SELECT * FROM cards WHERE legal & 64 ORDER BY rank LIMIT 100').all() as unknown as Card[];
+  const code = encodeDeck(deckOf(rows.map((c) => ({ card: c, print: c.image_id, qty: 1, board: 'main' }))));
+  assert.ok(code.length < 1300, String(code.length));
+});
+
+test('capa: a escolhida vale enquanto estiver no deck', () => {
+  const [bolt, forest, old] = [e('Lightning Bolt'), art('Forest', 5), art('Forest', 40)];
+  const cover = coverKey(forest.card);
+  assert.equal(coverOf(deckOf([bolt, old, forest], { cover }))?.image_id, forest.card.image_id);
+  assert.equal(coverOf(deckOf([bolt, old], { cover }))?.image_id, old.card.image_id);
+  assert.equal(coverOf(deckOf([bolt], { cover })), bolt.card);
+  assert.equal(autoCover(deckOf([bolt, forest], { cover })), bolt.card);
 });

@@ -9,10 +9,10 @@ import { CardImage } from '@/components/card-image';
 import { ManaCost, RulesText } from '@/components/mana';
 import { Button, Empty, Label, Loading, MenuItem, Muted, Panel, Sheet, Stepper, T, Title, TopBar } from '@/components/ui';
 import { facesOf, getCard, printsOf } from '@/lib/cards';
-import { changePrint, changeQty, useDeck, useDecks } from '@/lib/decks';
+import { changePrint, changeQty, setCover, useDeck, useDecks } from '@/lib/decks';
 import { FORMATS, getFormat, legalityBit } from '@/lib/formats';
 import { withPrint } from '@/lib/prints';
-import { canBeCommander, countCards } from '@/lib/rules';
+import { canBeCommander, countCards, coverOf } from '@/lib/rules';
 import { C } from '@/lib/theme';
 import { BOARD_LABEL, type Board, type Card, type Deck, type Print } from '@/lib/types';
 
@@ -209,6 +209,8 @@ function DeckControls({ deck, card, print }: { deck: Deck; card: Card; print: st
   const boards: Board[] = ['main'];
   if (qty('commander') || (format.commander && canBeCommander(card, format.id))) boards.unshift('commander');
   if (qty('side') || !format.commander) boards.push('side');
+  const inDeck = same.some((e) => e.card.image_id === card.image_id);
+  const isCover = coverOf(deck)?.image_id === card.image_id;
   return (
     <Panel style={{ gap: 6, paddingVertical: 12 }}>
       <Muted numberOfLines={1}>{deck.name}</Muted>
@@ -226,6 +228,16 @@ function DeckControls({ deck, card, print }: { deck: Deck; card: Card; print: st
           />
         </View>
       ))}
+      {inDeck && (
+        <Button
+          kind="plain"
+          icon={isCover ? 'check' : 'image-outline'}
+          label={isCover ? 'É a capa do deck' : 'Usar como capa'}
+          disabled={isCover}
+          style={{ marginTop: 6 }}
+          onPress={() => setCover(deck.id, card)}
+        />
+      )}
     </Panel>
   );
 }

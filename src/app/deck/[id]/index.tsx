@@ -1,21 +1,21 @@
-import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop } from '@/components/backdrop';
 import { CardImage } from '@/components/card-image';
+import { CoverPicker } from '@/components/cover-picker';
 import { DeckForm, useDeckForm } from '@/components/deck-form';
 import { DeckOverview } from '@/components/deck-overview';
 import { DeckStatus } from '@/components/deck-status';
+import { ExportSheet } from '@/components/export-sheet';
 import { Hand, type HandSection } from '@/components/hand';
 import { ManaCost } from '@/components/mana';
 import { Button, Empty, Icon, IconButton, Loading, MenuItem, Muted, Sheet, T, Title, TopBar, type IconName } from '@/components/ui';
 import { imageUrl } from '@/lib/cards';
 import { getSetting, setSetting } from '@/lib/db';
-import { formatDecklist } from '@/lib/decklist';
-import { deleteDeck, duplicateDeck, updateDeck, useDeck } from '@/lib/decks';
+import { deleteDeck, duplicateDeck, setCover, setFavorite, updateDeck, useDeck } from '@/lib/decks';
 import { getFormat } from '@/lib/formats';
 import { countCards, coverOf, groupOf, GROUP_ORDER } from '@/lib/rules';
 import { C } from '@/lib/theme';
@@ -73,8 +73,8 @@ export default function DeckScreen() {
 function DeckView({ deck }: { deck: Deck }) {
   const { bottom } = useSafeAreaInsets();
   const [view, setView] = useState<ViewMode>(() => VIEWS.find(([v]) => v === getSetting(VIEW_KEY))?.[0] ?? 'hand');
-  const [sheet, setSheet] = useState<'menu' | 'edit' | 'delete' | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [sheet, setSheet] = useState<'menu' | 'edit' | 'delete' | 'export' | 'cover' | null>(null);
+  const [copied, setCopied] = useState('');
   const [ambient, setAmbient] = useState<Card>();
   const sections = useMemo(() => sectionsOf(deck), [deck]);
   const rows = useMemo(() => (view === 'hand' ? [] : buildRows(sections, view === 'grid')), [sections, view]);
@@ -89,7 +89,7 @@ function DeckView({ deck }: { deck: Deck }) {
 
   useEffect(() => {
     if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 2500);
+    const t = setTimeout(() => setCopied(''), 2500);
     return () => clearTimeout(t);
   }, [copied]);
 
@@ -99,6 +99,9 @@ function DeckView({ deck }: { deck: Deck }) {
         <Backdrop key={String(hand)} card={hand ? (ambient ?? coverOf(deck)) : coverOf(deck)} blur={hand} height={hand ? '86%' : 330} />
       )}
       <TopBar title={deck.name}>
+        {deck.entries.length > 0 && (
+          <IconButton glass name="export-variant" label="Exportar deck" onPress={() => setSheet('export')} />
+        )}
         <IconButton glass name="plus" label="Adicionar cartas" color={C.accent} onPress={addCards} />
         <IconButton glass name="dots-horizontal" label="Opções do deck" onPress={() => setSheet('menu')} />
       </TopBar>
@@ -131,7 +134,7 @@ function DeckView({ deck }: { deck: Deck }) {
                 : 'Busque as cartas e use o + para incluir cópias.'}
             </Muted>
             <Button icon="magnify" label="Buscar cartas" onPress={addCards} />
-            <Button kind="plain" icon="text-box-plus-outline" label="Adicionar por lista" onPress={addList} />
+            <Button kind="plain" icon="text-box-plus-outline" label="Adicionar por lista ou código" onPress={addList} />
           </Empty>
         </View>
       ) : hand ? (
@@ -151,19 +154,33 @@ function DeckView({ deck }: { deck: Deck }) {
         />
       )}
 
-      {copied && (
+      {!!copied && (
         <View style={[s.toast, { bottom: 84 + bottom }]} accessibilityLiveRegion="polite">
           <Icon name="check" size={18} color={C.onAccent} />
-          <T style={{ color: C.onAccent, fontWeight: '600' }}>Lista copiada</T>
+          <T style={{ color: C.onAccent, fontWeight: '600' }}>{copied}</T>
         </View>
       )}
 
       <Sheet open={sheet === 'menu'} onClose={close} title={deck.name}>
         <View style={{ gap: 2 }}>
+          <MenuItem
+            icon={deck.favorite ? 'star-off-outline' : 'star-outline'}
+            label={deck.favorite ? 'Tirar dos favoritos' : 'Favoritar deck'}
+            onPress={() => {
+              close();
+              setFavorite(deck.id, !deck.favorite);
+            }}
+          />
+          {deck.entries.length > 0 && (
+            <>
+              <MenuItem icon="image-outline" label="Escolher capa" onPress={() => setSheet('cover')} />
+              <MenuItem icon="export-variant" label="Exportar deck" onPress={() => setSheet('export')} />
+            </>
+          )}
           <MenuItem icon="pencil-outline" label="Editar nome e formato" onPress={() => setSheet('edit')} />
           <MenuItem
             icon="text-box-plus-outline"
-            label="Adicionar por lista"
+            label="Adicionar por lista ou código"
             onPress={() => {
               close();
               addList();
@@ -178,25 +195,6 @@ function DeckView({ deck }: { deck: Deck }) {
             }}
           />
           <MenuItem
-            icon="content-copy"
-            label="Copiar lista"
-            onPress={async () => {
-              await Clipboard.setStringAsync(formatDecklist(deck));
-              setCopied(true);
-              close();
-            }}
-          />
-          {Platform.OS !== 'web' && (
-            <MenuItem
-              icon="share-variant-outline"
-              label="Compartilhar lista"
-              onPress={() => {
-                close();
-                Share.share({ title: deck.name, message: formatDecklist(deck) }).catch(() => {});
-              }}
-            />
-          )}
-          <MenuItem
             icon="content-duplicate"
             label="Duplicar deck"
             onPress={async () => {
@@ -207,6 +205,16 @@ function DeckView({ deck }: { deck: Deck }) {
           <MenuItem icon="trash-can-outline" label="Excluir deck" danger onPress={() => setSheet('delete')} />
         </View>
       </Sheet>
+      <ExportSheet deck={deck} open={sheet === 'export'} onClose={close} onCopied={setCopied} />
+      <CoverPicker
+        deck={deck}
+        open={sheet === 'cover'}
+        onClose={close}
+        onPick={(card) => {
+          close();
+          setCover(deck.id, card);
+        }}
+      />
       <EditSheet key={`${deck.name}/${deck.format}`} deck={deck} open={sheet === 'edit'} onClose={close} />
       <Sheet open={sheet === 'delete'} onClose={close} title="Excluir este deck?">
         <T>“{deck.name}” será apagado do aparelho e não dá para desfazer.</T>

@@ -8,7 +8,7 @@ import { Identity } from '@/components/mana';
 import { Button, Empty, Icon, IconButton, Loading, MenuItem, Muted, Sheet, T, Title } from '@/components/ui';
 import { imageUrl } from '@/lib/cards';
 import meta from '@/lib/cards-meta.json';
-import { useDecks } from '@/lib/decks';
+import { setFavorite, useDecks } from '@/lib/decks';
 import { getFormat } from '@/lib/formats';
 import { countCards, coverOf, deckIdentity, validateDeck } from '@/lib/rules';
 import { C, FONT, RADIUS } from '@/lib/theme';
@@ -19,7 +19,7 @@ export default function DecksTab() {
   const { top } = useSafeAreaInsets();
   const [about, setAbout] = useState(false);
   const [creating, setCreating] = useState(false);
-  const go = (path: '/list' | '/new') => {
+  const go = (path: '/list' | '/list?code=1' | '/new') => {
     setCreating(false);
     router.push(path);
   };
@@ -43,6 +43,7 @@ export default function DecksTab() {
                 Cole uma lista pronta ou escolha as cartas pela busca.
               </Muted>
               <Button icon="text-box-plus-outline" label="Montar por lista" onPress={() => go('/list')} />
+              <Button kind="plain" icon="code-tags" label="Importar por código" onPress={() => go('/list?code=1')} />
               <Button kind="plain" icon="plus" label="Deck em branco" onPress={() => go('/new')} />
             </Empty>
           }
@@ -60,6 +61,12 @@ export default function DecksTab() {
             label="Montar por lista"
             detail="Cole a lista do Arena, da Liga ou de um site"
             onPress={() => go('/list')}
+          />
+          <MenuItem
+            icon="code-tags"
+            label="Importar por código"
+            detail="Cole o código que alguém exportou do Grimoire"
+            onPress={() => go('/list?code=1')}
           />
           <MenuItem icon="cards-outline" label="Deck em branco" detail="Escolha carta por carta na busca" onPress={() => go('/new')} />
         </View>
@@ -84,39 +91,50 @@ function DeckTile({ deck }: { deck: Deck }) {
   const format = getFormat(deck.format);
   const valid = useMemo(() => validateDeck(deck.format, deck.entries).length === 0, [deck]);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${deck.name}, ${format.label}, ${total} cartas`}
-      onPress={() => router.push({ pathname: '/deck/[id]', params: { id: deck.id } })}
-      style={({ pressed }) => [s.tile, pressed && { transform: [{ scale: 0.98 }] }]}>
-      {cover && (
-        <Image
-          source={{ uri: imageUrl(cover, 'art') }}
-          cachePolicy="disk"
-          contentFit="cover"
-          contentPosition={{ top: '25%', left: '50%' }}
-          transition={200}
-          style={StyleSheet.absoluteFill}
-        />
-      )}
-      <LinearGradient colors={['rgba(11,18,16,0)', 'rgba(11,18,16,0.1)', 'rgba(11,18,16,0.86)']} style={StyleSheet.absoluteFill} />
-      <View style={s.edge} />
-      {cover?.artist && <Muted style={s.credit}>Arte: {cover.artist}</Muted>}
-      <View style={s.tileText}>
-        <Title numberOfLines={1} style={{ fontSize: 27, lineHeight: 32 }}>
-          {deck.name}
-        </Title>
-        <View style={s.metaRow}>
-            {format.id !== 'casual' && total > 0 && (
-              <Icon name={valid ? 'check-circle' : 'alert-circle-outline'} size={15} color={valid ? C.ok : C.accent} />
-            )}
-            <T style={{ flex: 1, fontSize: 14, color: '#D5DFD9' }} numberOfLines={1}>
-              {format.label}, {total} {total === 1 ? 'carta' : 'cartas'}
-            </T>
-          {total > 0 && <Identity mask={deckIdentity(deck.entries)} />}
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${deck.name}, ${format.label}, ${total} cartas`}
+        onPress={() => router.push({ pathname: '/deck/[id]', params: { id: deck.id } })}
+        style={({ pressed }) => [s.tile, pressed && { transform: [{ scale: 0.98 }] }]}>
+        {cover && (
+          <Image
+            source={{ uri: imageUrl(cover, 'art') }}
+            cachePolicy="disk"
+            contentFit="cover"
+            contentPosition={{ top: '25%', left: '50%' }}
+            transition={200}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
+        <LinearGradient colors={['rgba(11,18,16,0)', 'rgba(11,18,16,0.1)', 'rgba(11,18,16,0.86)']} style={StyleSheet.absoluteFill} />
+        <View style={s.edge} />
+        {cover?.artist && <Muted style={s.credit}>Arte: {cover.artist}</Muted>}
+        <View style={s.tileText}>
+          <Title numberOfLines={1} style={{ fontSize: 27, lineHeight: 32 }}>
+            {deck.name}
+          </Title>
+          <View style={s.metaRow}>
+              {format.id !== 'casual' && total > 0 && (
+                <Icon name={valid ? 'check-circle' : 'alert-circle-outline'} size={15} color={valid ? C.ok : C.accent} />
+              )}
+              <T style={{ flex: 1, fontSize: 14, color: '#D5DFD9' }} numberOfLines={1}>
+                {format.label}, {total} {total === 1 ? 'carta' : 'cartas'}
+              </T>
+            {total > 0 && <Identity mask={deckIdentity(deck.entries)} />}
+          </View>
         </View>
+      </Pressable>
+      <View style={s.star}>
+        <IconButton
+          glass
+          name={deck.favorite ? 'star' : 'star-outline'}
+          color={deck.favorite ? C.accent : C.text}
+          label={deck.favorite ? `Tirar ${deck.name} dos favoritos` : `Favoritar ${deck.name}`}
+          onPress={() => setFavorite(deck.id, !deck.favorite)}
+        />
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -125,6 +143,7 @@ const s = StyleSheet.create({
   brand: { flex: 1, fontFamily: FONT.brand, fontSize: 38, lineHeight: 44, color: C.accent },
   tile: { height: 176, borderRadius: RADIUS + 4, overflow: 'hidden', backgroundColor: C.raised, justifyContent: 'flex-end' },
   edge: { ...StyleSheet.absoluteFill, borderRadius: RADIUS + 4, borderWidth: 1, borderColor: C.glassLine },
+  star: { position: 'absolute', top: 8, left: 8 },
   tileText: { padding: 16 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   credit: {

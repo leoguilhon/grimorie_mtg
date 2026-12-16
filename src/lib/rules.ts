@@ -189,8 +189,20 @@ export const deckIdentity = (entries: DeckEntry[]) =>
   entries.reduce((m, e) => (e.board === 'side' ? m : m | e.card.color_identity), 0);
 
 
-/** Carta que ilustra o deck: o comandante ou, na falta, a mais cara que não seja terreno. */
-export const coverOf = (deck: Deck): Card | undefined =>
+/** Como a capa fica gravada: a carta e a arte dela. */
+export const coverKey = (card: Card) => `${card.oracle_id}/${card.image_id}`;
+
+/** A carta escolhida como capa, se ainda está no deck; se a arte dela mudou, vale a arte nova. */
+export const chosenCover = (deck: Deck): Card | undefined =>
+  deck.cover
+    ? (deck.entries.find((e) => coverKey(e.card) === deck.cover) ??
+        deck.entries.find((e) => deck.cover.startsWith(`${e.card.oracle_id}/`)))?.card
+    : undefined;
+
+/** Carta que ilustra o deck: a escolhida, o comandante ou a mais cara que não seja terreno. */
+export const coverOf = (deck: Deck): Card | undefined => chosenCover(deck) ?? autoCover(deck);
+
+export const autoCover = (deck: Deck): Card | undefined =>
   (
     deck.entries.find((e) => e.board === 'commander') ??
     [...deck.entries].reverse().find((e) => e.board === 'main' && !isLand(e.card)) ??

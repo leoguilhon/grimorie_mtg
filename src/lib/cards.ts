@@ -1,7 +1,8 @@
 import { cardsDb } from './db';
+import { resolveCode, type CodeEntry } from './deckcode';
 import { legalityBit, type FormatId } from './formats';
 import { normalize } from './normalize';
-import { blobOf, uuidOf } from './prints';
+import { blobOf, PRINTS_SQL, toPrint } from './prints';
 import { closest } from './suggest';
 import type { Card, CardFace, Print } from './types';
 
@@ -135,15 +136,9 @@ export function findByName(name: string): Promise<Card | null> {
   );
 }
 
-const PRINTS = `
-  SELECT p.card, lower(hex(p.id)) AS id, p.version, s.code AS set_code, s.name AS set_name, p.number, p.year,
-         a.name AS artist, p.art, p.rarity, p.flags
-  FROM prints p JOIN sets s ON s.id = p.set_id LEFT JOIN artists a ON a.id = p.artist_id`;
-const toPrint = (row: Print): Print => ({ ...row, id: uuidOf(row.id) });
-
 /** Todas as impressões da carta, das mais novas para as mais antigas. */
 export const printsOf = async (card: Card) =>
-  (await cardsDb.getAllAsync<Print>(`${PRINTS} WHERE p.card = ? ORDER BY p.seq`, card.num)).map(toPrint);
+  (await cardsDb.getAllAsync<Print>(`${PRINTS_SQL} WHERE p.card = ? ORDER BY p.seq`, card.num)).map(toPrint);
 
 /** Impressões pelo id. As que não existem mais no banco ficam de fora. */
 export async function getPrints(wanted: { card: Card; id: string }[]): Promise<Map<string, Print>> {
@@ -153,7 +148,7 @@ export async function getPrints(wanted: { card: Card; id: string }[]): Promise<M
     const blobs = part.flatMap((w) => blobOf(w.id) ?? []);
     const nums = part.map((w) => w.card.num);
     const rows = await cardsDb.getAllAsync<Print>(
-      `${PRINTS} WHERE p.card IN (${marks(nums)}) AND p.id IN (${blobs.join(',')})`,
+      `${PRINTS_SQL} WHERE p.card IN (${marks(nums)}) AND p.id IN (${blobs.join(',')})`,
       nums,
     );
     for (const p of rows.map(toPrint)) found.set(p.id, p);
@@ -164,11 +159,14 @@ export async function getPrints(wanted: { card: Card; id: string }[]): Promise<M
 /** Impressão de uma coleção; sem o número (ou com um que não existe), a versão principal dela. */
 export async function findPrint(card: Card, set: string, number = ''): Promise<Print | null> {
   const row = await cardsDb.getFirstAsync<Print>(
-    `${PRINTS} WHERE p.card = ? AND s.code = ? ORDER BY p.number = ? COLLATE NOCASE DESC, p.seq LIMIT 1`,
+    `${PRINTS_SQL} WHERE p.card = ? AND s.code = ? ORDER BY p.number = ? COLLATE NOCASE DESC, p.seq LIMIT 1`,
     [card.num, set.toLowerCase(), number],
   );
   return row && toPrint(row);
 }
+
+/** Cartas de um código de deck, na ordem dele; undefined nas que esta base não tem. */
+export const cardsOfCode = (entries: CodeEntry[]) => resolveCode(entries, (sql, args) => cardsDb.getAllAsync(sql, args));
 
 let allNames: Promise<string[]> | undefined;
 

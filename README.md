@@ -29,6 +29,10 @@ na primeira vez que aparecem e ficam guardadas no aparelho. Os decks ficam só n
 - `src/components/hand.tsx` e `src/lib/fan.ts`: a mão de cartas (gestos e geometria)
 - `src/lib/rules.ts` e `formats.ts`: formatos, banimentos e validação
 - `src/lib/decklist.ts`: leitura de listas
+- `src/lib/deckcode.ts`: código de deck (`GRM1...`), com a arte de cada carta e a capa; o formato está descrito no arquivo
+- `src/components/export-sheet.tsx` e `src/app/list.tsx`: exportar e importar, por lista ou código
+- `src/components/cover-picker.tsx`: escolha da capa do deck
+- `scripts/logo/`: imagens que formam o ícone
 - `src/components/art-picker.tsx` e `src/lib/prints.ts`: escolha de arte (todas as impressões em inglês)
 
 Grimoire MTG is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by

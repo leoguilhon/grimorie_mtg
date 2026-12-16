@@ -26,6 +26,13 @@ export function openDatabases(): Promise<void> {
   return ready;
 }
 
+/** Decks criados antes dos favoritos e da escolha de capa. */
+async function addDeckColumns() {
+  const columns = new Set((await decksDb.getAllAsync<{ name: string }>('PRAGMA table_info(decks)')).map((c) => c.name));
+  if (!columns.has('favorite')) await decksDb.execAsync('ALTER TABLE decks ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0');
+  if (!columns.has('cover')) await decksDb.execAsync("ALTER TABLE decks ADD COLUMN cover TEXT NOT NULL DEFAULT ''");
+}
+
 /** Decks criados antes da escolha de arte: a impressão entrou na chave da tabela. */
 async function addPrintColumn() {
   const columns = await decksDb.getAllAsync<{ name: string }>('PRAGMA table_info(deck_cards)');
@@ -58,7 +65,9 @@ async function open() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       format TEXT NOT NULL,
-      updated_at INTEGER NOT NULL
+      updated_at INTEGER NOT NULL,
+      favorite INTEGER NOT NULL DEFAULT 0,
+      cover TEXT NOT NULL DEFAULT '' -- vazio: capa automática
     );
     CREATE TABLE IF NOT EXISTS deck_cards (
       deck_id INTEGER NOT NULL,
@@ -71,6 +80,7 @@ async function open() {
     ) WITHOUT ROWID;
   `);
   await addPrintColumn();
+  await addDeckColumns();
 
   const file = `cards-${meta.version}.db`;
   for (const r of await decksDb.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings'))

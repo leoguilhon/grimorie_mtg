@@ -84,10 +84,14 @@ export interface DeckInfo {
   name: string;
   format: FormatId;
   updated_at: number;
+  /** 1 nos favoritos, que aparecem primeiro. */
+  favorite: number;
+  /** Carta escolhida como capa (coverKey, em rules.ts); vazio quando é automática. */
+  cover: string;
 }
 
 export interface Deck extends DeckInfo {
   entries: DeckEntry[];
   /** Cartas salvas que não existem mais no banco atual. */
-  missing: { name: string; board: Board; qty: number }[];
+  missing: { name: string; board: Board; qty: number; oracle_id: string; print: string }[];
 }
