@@ -158,7 +158,7 @@ function FlipCard({ card, width, onChoose }: { card: Card; width: number; onChoo
     <View style={{ alignItems: 'center', gap: 14, paddingBottom: 6 }}>
       <Pressable disabled={!two} onPress={flip} accessibilityLabel={two ? 'Virar a carta' : undefined}>
         <Animated.View style={[s.shadow, { borderRadius: shape.borderRadius }, frontStyle]}>
-          <CardImage card={card} size="display" style={shape} />
+          <CardImage card={card} size="display" preview style={shape} />
         </Animated.View>
         {two && (
           <Animated.View style={[StyleSheet.absoluteFill, backStyle]}>

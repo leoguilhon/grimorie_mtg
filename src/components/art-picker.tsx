@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CardImage } from '@/components/card-image';
+import { ImagesNotice } from '@/components/images-notice';
 import { Button, Chip, Empty, Icon, IconButton, input, Muted, T, TopBar } from '@/components/ui';
 import { normalize } from '@/lib/normalize';
 import { onePerArt, printLabel, withPrint } from '@/lib/prints';
@@ -74,6 +75,7 @@ function Picker({ onClose, card, prints, copies, onPick }: Omit<Props, 'open'>) 
           <Chip label={`Todas (${prints.length})`} on={all} onPress={() => setAll(true)} />
         </View>
       )}
+      <ImagesNotice />
       <FlatList
         data={shown}
         keyExtractor={(p) => p.id}

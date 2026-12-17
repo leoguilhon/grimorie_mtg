@@ -1,10 +1,10 @@
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Identity } from '@/components/mana';
+import { RemoteImage } from '@/components/remote-image';
 import { Button, Empty, Icon, IconButton, Loading, MenuItem, Muted, Sheet, T, Title } from '@/components/ui';
 import { imageUrl } from '@/lib/cards';
 import meta from '@/lib/cards-meta.json';
@@ -73,8 +73,12 @@ export default function DecksTab() {
       </Sheet>
       <Sheet open={about} onClose={() => setAbout(false)} title="Sobre">
         <T>
-          {meta.count.toLocaleString('pt-BR')} cartas em inglês, atualizadas em {meta.date.split('-').reverse().join('/')}. Dados e
-          imagens: Scryfall.
+          {meta.count.toLocaleString('pt-BR')} cartas diferentes, em {meta.prints.toLocaleString('pt-BR')} versões contando as
+          reimpressões e artes alternativas. Tudo em inglês, atualizado em {meta.date.split('-').reverse().join('/')}.
+        </T>
+        <T>
+          Os dados das cartas ficam no app. As imagens vêm do Scryfall na primeira vez que aparecem e depois ficam guardadas no
+          aparelho.
         </T>
         <Muted>
           Grimoire MTG is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of
@@ -98,9 +102,8 @@ function DeckTile({ deck }: { deck: Deck }) {
         onPress={() => router.push({ pathname: '/deck/[id]', params: { id: deck.id } })}
         style={({ pressed }) => [s.tile, pressed && { transform: [{ scale: 0.98 }] }]}>
         {cover && (
-          <Image
-            source={{ uri: imageUrl(cover, 'art') }}
-            cachePolicy="disk"
+          <RemoteImage
+            uri={imageUrl(cover, 'art')}
             contentFit="cover"
             contentPosition={{ top: '25%', left: '50%' }}
             transition={200}

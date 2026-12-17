@@ -2,12 +2,13 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Button, Empty, Loading, Muted } from '@/components/ui';
 import { openDatabases } from '@/lib/db';
 import { useAppFonts } from '@/lib/fonts';
+import { retryImages } from '@/lib/image-status';
 import { C } from '@/lib/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -27,6 +28,12 @@ export default function RootLayout() {
     );
   }, []);
   useEffect(start, [start]);
+
+  // Ao voltar para o app, as imagens que falharam tentam de novo na hora.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && retryImages());
+    return () => sub.remove();
+  }, []);
 
   const settled = fonts && state !== 'loading';
   useEffect(() => {

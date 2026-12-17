@@ -228,5 +228,5 @@ db.close();
 
 const date = new Date(statSync(GZ).mtimeMs).toISOString().slice(0, 10);
 const version = `${date.replaceAll('-', '')}-${statSync(DB).size.toString(36)}`;
-writeFileSync(META, JSON.stringify({ version, date, count }, null, 2) + '\n');
+writeFileSync(META, JSON.stringify({ version, date, count, prints: printCount }, null, 2) + '\n');
 console.log(`${count} cartas, ${printCount} impressões, ${(statSync(DB).size / 1e6).toFixed(1)} MB -> assets/cards.db (${version})`);

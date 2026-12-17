@@ -1,6 +1,6 @@
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';
+import { RemoteImage } from '@/components/remote-image';
 import { imageUrl } from '@/lib/cards';
 import { C } from '@/lib/theme';
 import type { Card } from '@/lib/types';
@@ -11,9 +11,8 @@ export function Backdrop({ card, height = '70%', blur = false }: { card?: Card; 
     <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
       <View style={{ height, overflow: 'hidden' }}>
         {card && (
-          <Image
-            source={{ uri: imageUrl(card, 'art') }}
-            cachePolicy="disk"
+          <RemoteImage
+            uri={imageUrl(card, 'art')}
             contentFit="cover"
             contentPosition="top"
             blurRadius={blur ? 18 : 0}

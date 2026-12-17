@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { CardImage } from '@/components/card-image';
+import { ImagesNotice } from '@/components/images-notice';
 import { ManaCost, Pip } from '@/components/mana';
 import { Button, Chip, Empty, Icon, IconButton, input, Label, Loading, Muted, Sheet, Stepper, T } from '@/components/ui';
 import { NO_FILTERS, PAGE_SIZE, searchCards, type Filters, type SortKey } from '@/lib/cards';
@@ -149,6 +150,8 @@ export function CardSearch({ deck, initial, topInset = 0 }: { deck?: Deck; initi
           )}
         </View>
       </View>
+
+      <ImagesNotice />
 
       {!cards ? (
         <Loading />

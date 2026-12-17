@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
@@ -11,7 +10,9 @@ import { DeckOverview } from '@/components/deck-overview';
 import { DeckStatus } from '@/components/deck-status';
 import { ExportSheet } from '@/components/export-sheet';
 import { Hand, type HandSection } from '@/components/hand';
+import { ImagesNotice } from '@/components/images-notice';
 import { ManaCost } from '@/components/mana';
+import { RemoteImage } from '@/components/remote-image';
 import { Button, Empty, Icon, IconButton, Loading, MenuItem, Muted, Sheet, T, Title, TopBar, type IconName } from '@/components/ui';
 import { imageUrl } from '@/lib/cards';
 import { getSetting, setSetting } from '@/lib/db';
@@ -105,6 +106,7 @@ function DeckView({ deck }: { deck: Deck }) {
         <IconButton glass name="plus" label="Adicionar cartas" color={C.accent} onPress={addCards} />
         <IconButton glass name="dots-horizontal" label="Opções do deck" onPress={() => setSheet('menu')} />
       </TopBar>
+      <ImagesNotice />
 
       {sections.length > 0 && (
         <View style={s.views}>
@@ -253,7 +255,7 @@ function DeckRow({ row, onOpen }: { row: Row; onOpen: (e: DeckEntry) => void }) 
         style={({ pressed }) => [s.line, pressed && { backgroundColor: C.surface }]}
         onPress={() => onOpen(row.entry)}>
         <T style={s.lineQty}>{qty}</T>
-        <Image source={{ uri: imageUrl(card, 'art') }} recyclingKey={card.image_id} cachePolicy="disk" contentFit="cover" style={s.lineArt} />
+        <RemoteImage uri={imageUrl(card, 'art')} recyclingKey={card.image_id} contentFit="cover" style={s.lineArt} />
         <T numberOfLines={1} style={{ flex: 1, fontSize: 16, fontWeight: '500' }}>
           {card.name.split(' // ')[0]}
         </T>

@@ -1,7 +1,8 @@
-import { Image } from 'expo-image';
 import { useMemo } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ImagesNotice } from '@/components/images-notice';
+import { RemoteImage } from '@/components/remote-image';
 import { Chip, Icon, Muted, T, TopBar } from '@/components/ui';
 import { imageUrl } from '@/lib/cards';
 import { autoCover, chosenCover } from '@/lib/rules';
@@ -43,6 +44,7 @@ function Picker({ deck, onClose, onPick }: Omit<Props, 'open'>) {
           </Muted>
         )}
       </View>
+      <ImagesNotice />
       <FlatList
         data={cards}
         keyExtractor={(c) => c.image_id}
@@ -61,10 +63,9 @@ function Picker({ deck, onClose, onPick }: Omit<Props, 'open'>) {
               onPress={() => onPick(item)}
               style={({ pressed }) => [s.option, pressed && { transform: [{ scale: 0.97 }] }]}>
               <View style={[s.frame, on && { borderColor: C.accent }]}>
-                <Image
-                  source={{ uri: imageUrl(item, 'art') }}
+                <RemoteImage
+                  uri={imageUrl(item, 'art')}
                   recyclingKey={item.image_id}
-                  cachePolicy="disk"
                   contentFit="cover"
                   style={s.art}
                 />
